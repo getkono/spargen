@@ -17,7 +17,7 @@ jobs:
         with:
           # The `ollama` benchmark input lives in the LFS-backed corpus.
           lfs: true
-      - uses: dtolnay/rust-toolchain@1.98.1
+      - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       # `pipefail`, or a failing `cargo bench` would exit through `tee` with status 0.
       - name: Run generation benchmarks

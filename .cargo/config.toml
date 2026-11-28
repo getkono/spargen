@@ -1,0 +1,5 @@
+# Edition 2021's resolver 2 picks a dependency's newest release even when it needs a newer Rust
+# than `rust-version`; `fallback` prefers releases the workspace MSRV can build, so `cargo update`
+# on the latest stable never moves a lockfile past the floor CI's `msrv` gate holds.
+[resolver]
+incompatible-rust-versions = "fallback"

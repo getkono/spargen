@@ -183,11 +183,26 @@ run = "cargo test --benches --workspace"
 
 [tasks.msrv]
 description = "Check the workspace and the generated petstore client on the declared rust-version"
-# `+1.88.0` rather than a toolchain installed as the default: `rust-toolchain.toml` overrides the
-# default toolchain but not an explicit `+toolchain`. Needs `rustup toolchain install 1.88.0`.
+# The MSRV is read from the `rust-version` the manifest declares, never spelled here, and installed
+# if missing. Every check names it as `+"$msrv"`, because `rust-toolchain.toml` overrides the
+# default toolchain but not an explicit `+toolchain`. The workspace is checked twice: against the
+# committed lockfile (it must stay installable at the MSRV), then against a fresh resolution, which
+# `.cargo/config.toml`'s `incompatible-rust-versions = "fallback"` keeps MSRV-compatible: what a
+# downstream user resolving today gets. The fresh lockfile replaces the committed one only for
+# that check; the trap puts the committed one back. The petstore client is unlocked like every
+# example gate.
 run = [
-  "cargo +1.88.0 check --workspace --all-features --locked",
-  "cargo +1.88.0 check --manifest-path examples/petstore/Cargo.toml",
+  '''
+msrv=$(cargo metadata --no-deps --format-version 1 | jq -er '.packages[] | select(.name == "spargen") | .rust_version')
+rustup toolchain install "$msrv" --profile minimal
+cargo +"$msrv" check --workspace --all-features --locked
+cargo +"$msrv" check --manifest-path examples/petstore/Cargo.toml
+mkdir -p target/msrv
+cp Cargo.lock target/msrv/Cargo.lock
+trap 'mv target/msrv/Cargo.lock Cargo.lock' EXIT
+cargo generate-lockfile
+cargo +"$msrv" check --workspace --all-features --locked
+''',
 ]
 
 [tasks.package]
