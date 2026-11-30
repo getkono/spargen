@@ -21,7 +21,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@1.98.1
+      - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt
       - run: cargo fmt --all --check
@@ -31,7 +31,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@1.98.1
+      - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy
       - uses: Swatinem/rust-cache@v2
@@ -46,7 +46,7 @@ jobs:
           lfs: true
       # The wasm32 target is what `generated_crate_compiles_for_wasm32_browser_target` compiles
       # for; without it that test fails here rather than skipping (it skips only off CI).
-      - uses: dtolnay/rust-toolchain@1.98.1
+      - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy
           targets: wasm32-unknown-unknown
@@ -63,7 +63,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           lfs: true
-      - uses: dtolnay/rust-toolchain@1.98.1
+      - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       # Each benchmark once, untimed, so its `Outcome` asserts run; the timed run is benchmarks.yml.
       - run: cargo test --benches --workspace
@@ -73,24 +73,29 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@1.98.1
+      - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - run: cargo check --workspace --all-features
 
   msrv:
     name: MSRV
-    # A slow gate pull requests skip (.claude/rules/ci-gates.md; `SLOW_GATE_IF` in repo_gates/pairing.rs).
-    if: github.event_name != 'pull_request' || startsWith(github.head_ref, 'release-plz-')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      # `+1.88.0` outranks `rust-toolchain.toml`, which would otherwise select the pinned release.
-      - uses: dtolnay/rust-toolchain@1.88.0
+      - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-      - run: cargo +1.88.0 check --workspace --all-features --locked
-      # The generated petstore client's floor; unlocked like every example gate.
-      - run: cargo +1.88.0 check --manifest-path examples/petstore/Cargo.toml
+      # `mise run msrv`'s comment says what each line proves.
+      - run: |
+          msrv=$(cargo metadata --no-deps --format-version 1 | jq -er '.packages[] | select(.name == "spargen") | .rust_version')
+          rustup toolchain install "$msrv" --profile minimal
+          cargo +"$msrv" check --workspace --all-features --locked
+          cargo +"$msrv" check --manifest-path examples/petstore/Cargo.toml
+          mkdir -p target/msrv
+          cp Cargo.lock target/msrv/Cargo.lock
+          trap 'mv target/msrv/Cargo.lock Cargo.lock' EXIT
+          cargo generate-lockfile
+          cargo +"$msrv" check --workspace --all-features --locked
 
   powerset:
     name: Feature combinations
@@ -99,7 +104,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@1.98.1
+      - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       # The version is `[tools]`'s in mise.toml: `@cargo-hack` as the ref would install the newest
       # release instead (`ci_installs_exactly_the_tool_versions_mise_pins`).
@@ -117,10 +122,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      # The one floating toolchain, named in `TOOLCHAIN_EXCEPTIONS`: `-Z direct-minimal-versions`
+      # The one toolchain besides stable, named in `TOOLCHAIN_EXCEPTIONS`: `-Z direct-minimal-versions`
       # needs a nightly cargo, and the proof only resolves the lockfile with it.
       - uses: dtolnay/rust-toolchain@nightly
-      - uses: dtolnay/rust-toolchain@1.98.1
+      - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy
           targets: wasm32-unknown-unknown
@@ -132,7 +137,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@1.98.1
+      - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       # The runtime sources reached through symlinks must ship inside the crate and compile there.
       - run: cargo publish --dry-run -p spargen
@@ -153,7 +158,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           lfs: true
-      - uses: dtolnay/rust-toolchain@1.98.1
+      - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       # Each case's expected outcome, and why, is in `corpus/README.md`.
       - run: mkdir -p target/corpus-smoke
@@ -188,7 +193,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           lfs: true
-      - uses: dtolnay/rust-toolchain@1.98.1
+      - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy
           targets: wasm32-unknown-unknown
@@ -216,7 +221,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@1.98.1
+      - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: |
@@ -251,7 +256,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@1.98.1
+      - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       # The version is `[tools]`'s in mise.toml (`ci_installs_exactly_the_tool_versions_mise_pins`).
       - uses: taiki-e/install-action@v2
@@ -277,7 +282,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - uses: dtolnay/rust-toolchain@1.98.1
+      - uses: dtolnay/rust-toolchain@stable
       # The pin release-plz.yml's action also runs (`ci_installs_exactly_the_tool_versions_mise_pins`).
       - uses: taiki-e/install-action@v2
         with:

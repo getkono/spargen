@@ -63,13 +63,13 @@ const fn provision(step: &'static str) -> CiOnly {
 
 const CHECKOUT: CiOnly = provision("uses: actions/checkout@v4");
 const CHECKOUT_LFS: CiOnly = provision("uses: actions/checkout@v4\nwith:\n  lfs: true");
-// These name `rust-toolchain.toml`'s `channel`, a concrete release, so a toolchain bump changes
-// them together with the workflows (`ci_installs_the_rust_toolchain_this_file_pins`).
-const STABLE: CiOnly = provision("uses: dtolnay/rust-toolchain@1.98.1");
+// These name `rust-toolchain.toml`'s `channel`, `stable`
+// (`ci_installs_the_stable_toolchain_this_file_names`).
+const STABLE: CiOnly = provision("uses: dtolnay/rust-toolchain@stable");
 const STABLE_CLIPPY: CiOnly =
-    provision("uses: dtolnay/rust-toolchain@1.98.1\nwith:\n  components: clippy");
+    provision("uses: dtolnay/rust-toolchain@stable\nwith:\n  components: clippy");
 const STABLE_CLIPPY_WASM: CiOnly = provision(
-    "uses: dtolnay/rust-toolchain@1.98.1\nwith:\n  components: clippy\n  targets: wasm32-unknown-unknown",
+    "uses: dtolnay/rust-toolchain@stable\nwith:\n  components: clippy\n  targets: wasm32-unknown-unknown",
 );
 const CACHE: CiOnly = provision("uses: Swatinem/rust-cache@v2");
 
@@ -161,7 +161,7 @@ const NON_GATE_WORKFLOWS: [(&str, &str); 1] = [(
 /// of every `run:` step without appearing on any of them) is rejected.
 const WORKFLOW_KEYS: [&str; 6] = ["name", "on", "env", "concurrency", "permissions", "jobs"];
 
-/// The `if:` of every slow gate in `ci.yml`: msrv, powerset, corpus-smoke, github-api, example and
+/// The `if:` of every slow gate in `ci.yml`: powerset, corpus-smoke, github-api, example and
 /// bench-build. Each runs on every push to `master`, on `workflow_dispatch` (`gh workflow run ci.yml
 /// --ref <branch>` runs the full suite on a branch before it merges), and on release-plz's release
 /// pull request; any other pull request skips them, so its wall-clock is the `test` job's rather
@@ -175,7 +175,7 @@ const PAIRINGS: &[Pairing] = &[
         tasks: &["fmt-check"],
         ci_only: &[
             CHECKOUT,
-            provision("uses: dtolnay/rust-toolchain@1.98.1\nwith:\n  components: rustfmt"),
+            provision("uses: dtolnay/rust-toolchain@stable\nwith:\n  components: rustfmt"),
         ],
         ..PAIR
     }),
@@ -207,12 +207,9 @@ const PAIRINGS: &[Pairing] = &[
     Pairing::Identical(Pair {
         job: "msrv",
         tasks: &["msrv"],
-        ci_only: &[
-            CHECKOUT,
-            provision("uses: dtolnay/rust-toolchain@1.88.0"),
-            CACHE,
-        ],
-        job_if: Some(SLOW_GATE_IF),
+        // Not a slow gate: with the development toolchain floating, a pull request is where a
+        // newer-than-MSRV API or dependency arrives, so every one is checked at the floor.
+        ci_only: &[CHECKOUT, STABLE, CACHE],
         ..PAIR
     }),
     Pairing::Identical(Pair {
