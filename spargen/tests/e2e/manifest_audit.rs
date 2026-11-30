@@ -1397,13 +1397,24 @@ fn check_in_a_build_script_rejects_a_consumer_missing_a_runtime_dependency() {
 }
 
 /// What the build script of every fixture package whose build directory starts with `prefix`
-/// printed: Cargo keeps it in `build/<package>-<hash>/output`.
+/// printed.
+///
+/// Cargo 1.100 moved this output from `build/<package>-<hash>/output` to
+/// `build/<package>/<hash>/run/stdout`. Both are read, since the toolchain floats.
 pub(super) fn build_script_output(prefix: &str) -> String {
-    std::fs::read_dir(fixture_target_dir().join("debug/build"))
+    let build = fixture_target_dir().join("debug/build");
+    let flat = std::fs::read_dir(&build)
         .unwrap()
         .filter_map(Result::ok)
         .filter(|entry| entry.file_name().to_string_lossy().starts_with(prefix))
-        .filter_map(|entry| std::fs::read_to_string(entry.path().join("output")).ok())
+        .map(|entry| entry.path().join("output"));
+    let nested = std::fs::read_dir(build.join(prefix.trim_end_matches('-')))
+        .into_iter()
+        .flatten()
+        .filter_map(Result::ok)
+        .map(|entry| entry.path().join("run/stdout"));
+    flat.chain(nested)
+        .filter_map(|output| std::fs::read_to_string(output).ok())
         .collect()
 }
 
