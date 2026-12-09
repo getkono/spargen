@@ -25,6 +25,7 @@ remote-fetch = [
     "dep:rustls",
     "dep:rustls-webpki",
     "dep:tokio",
+    "dep:url",
     "dep:webpki-roots",
 ]
 
@@ -71,6 +72,7 @@ rustls = { version = "0.23.46", default-features = false, optional = true }
 rustls-webpki = { version = "0.103.16", default-features = false, optional = true }
 webpki-roots = { version = "1.0.10", default-features = false, optional = true }
 tokio = { version = "1.53.3", default-features = false, optional = true }
+url = { version = "2.5.9", default-features = false, optional = true }
 
 [dev-dependencies]
 proptest = { workspace = true }
