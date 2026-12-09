@@ -81,6 +81,13 @@ fn the_e023_explain_text_states_the_inheritance_rules_this_module_enforces() {
         Unasserted::Advice,
     );
     unasserted("as Cargo does", Unasserted::Toolchain);
+    // #1530: pinned against Cargo itself, on the Cargo that runs it, by
+    // `workspace_inheritance_audit_agrees_with_cargo` in `tests/e2e/manifest_audit.rs`.
+    unasserted(
+        "Cargo ignores that member `false` below edition 2024, refuses it on edition 2024 below \
+         Cargo 1.99, and honours it from Cargo 1.99",
+        Unasserted::Toolchain,
+    );
     unasserted(
         "because an unrelated broken `Cargo.toml` above the project can be that file",
         Unasserted::Rationale,
@@ -166,8 +173,19 @@ fn the_e023_explain_text_states_the_inheritance_rules_this_module_enforces() {
         both_directions,
     );
     promises(
-        "a member's `default-features = false` cannot turn off defaults the root leaves on",
-        both_directions,
+        "a member's `default-features = false` does not satisfy the audit when the root leaves \
+         defaults on",
+        &[
+            "a_member_default_features_false_cannot_turn_off_defaults_the_root_leaves_on",
+            "an_edition_2024_member_default_features_false_still_leaves_the_root_to_disable_defaults",
+        ],
+    );
+    // #1530: the audit reads no Cargo version, and the edition-2024 fixture is the layout whose
+    // Cargo verdict changed at 1.99. What each Cargo does with it is pinned against Cargo itself
+    // by `workspace_inheritance_audit_agrees_with_cargo` in `tests/e2e/manifest_audit.rs`.
+    promises(
+        "the verdict is the same on every Cargo",
+        &["an_edition_2024_member_default_features_false_still_leaves_the_root_to_disable_defaults"],
     );
     // The layout that rule leaves a consumer. The `unset` half is the core workspace layout
     // itself: its root disables `reqwest`'s defaults and its member declares only

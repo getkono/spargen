@@ -410,6 +410,10 @@ fn check_declaration<'v>(
             }
         }
     }
+    // An inheriting member's `false` never turns off defaults the root leaves on here. That is
+    // Cargo's rule below edition 2024; on edition 2024 Cargo below 1.99 refuses the manifest and
+    // Cargo 1.99 and later honours the member's `false`. The audit reads no Cargo version and
+    // keeps one verdict on every Cargo, so the root must disable them (#1530).
     let defaults = if let Some(workspace_declaration) = workspace_declaration {
         declaration_default_features(workspace_declaration, underscore).unwrap_or(true)
             || declaration_default_features(declaration, underscore) == Some(true)

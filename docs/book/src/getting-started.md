@@ -114,8 +114,11 @@ dependencies and features are allowed.
 
 A dependency may be declared `workspace = true` and inherited from `[workspace.dependencies]`;
 the audit follows it to the workspace root the way Cargo does. The one trap is `reqwest`'s
-default features: a member's `default-features = false` cannot turn off defaults the root leaves
-on, so disable them in `[workspace.dependencies]` itself. The complete contract, including how the
+default features: disable them in `[workspace.dependencies]` itself. A member's
+`default-features = false` over a root that leaves them on is ignored by Cargo below edition 2024,
+refused on edition 2024 by Cargo before 1.99, and honoured on edition 2024 from Cargo 1.99. The
+audit gives one verdict on every Cargo, so it does not count that member `false`: it asks the root
+to disable the defaults. The complete contract, including how the
 root is found and what the diagnostic reports when it cannot be read, is the text
 `spargen explain E023` prints, reproduced here verbatim:
 
