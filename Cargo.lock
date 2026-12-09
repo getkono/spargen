@@ -1907,6 +1907,7 @@ dependencies = [
  "tempfile",
  "tokio",
  "toml",
+ "url",
  "webpki-roots",
  "yaml-rust2",
 ]
