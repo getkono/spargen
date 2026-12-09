@@ -21,9 +21,9 @@ http = "1.4.2"
 http-body = "1.0.1"
 reqwest = { version = "0.13.5", default-features = false }
 secrecy = "0.10.3"
-serde = { version = "1.0.229", features = ["derive"] }
-serde_json = "1.0.151"
-url = "2.5.8"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+url = "2.5.9"
 
 [workspace]
 "#,
@@ -149,9 +149,9 @@ http = "1.4.2"
 http-body = "1.0.1"
 reqwest = { version = "0.13.5", default-features = false }
 secrecy = "0.10.3"
-serde = { version = "1.0.229", features = ["derive"] }
-serde_json = "1.0.151"
-url = "2.5.8"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+url = "2.5.9"
 "#;
     let temp = tempfile::tempdir().unwrap();
     let manifest = temp.path().join("Cargo.toml");
@@ -233,9 +233,9 @@ http = "1.4.2"
 http-body = "1.0.1"
 reqwest = { version = "0.13.5", default-features = false, features = ["stream"] }
 secrecy = "0.10.3"
-serde = { version = "1.0.229", features = ["derive"] }
-serde_json = "1.0.151"
-url = "2.5.8"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+url = "2.5.9"
 futures-core = "0.3.32"
 uuid = { version = "1.26.0", features = ["v4", "serde"] }
 "#,
@@ -1152,9 +1152,9 @@ http = "1.4.2"
 http-body = "1.0.1"
 reqwest = { version = "0.13.5", default-features = false }
 secrecy = "0.10.3"
-serde = { version = "1.0.229", features = ["derive"] }
-serde_json = "1.0.151"
-url = "2.5.8"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+url = "2.5.9"
 uuid = { version = "1.24.0", features = ["serde"], optional = true }
 
 [workspace]

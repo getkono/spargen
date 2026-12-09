@@ -14,15 +14,15 @@ pub(super) const HTTP: Dependency = Dependency::new("http", "1.4.2", 2, 0);
 pub(super) const HTTP_BODY: Dependency = Dependency::new("http-body", "1.0.1", 2, 0);
 pub(super) const REQWEST: Dependency = Dependency::new("reqwest", "0.13.5", 0, 14);
 pub(super) const SECRECY: Dependency = Dependency::new("secrecy", "0.10.3", 0, 11);
-pub(super) const SERDE: Dependency = Dependency::new("serde", "1.0.229", 2, 0);
-pub(super) const SERDE_JSON: Dependency = Dependency::new("serde_json", "1.0.151", 2, 0);
+pub(super) const SERDE: Dependency = Dependency::new("serde", "1.0.230", 2, 0);
+pub(super) const SERDE_JSON: Dependency = Dependency::new("serde_json", "1.0.157", 2, 0);
 pub(super) const QUICK_XML: Dependency = Dependency::new("quick-xml", "0.42.0", 0, 43);
 pub(super) const UUID: Dependency = Dependency::new("uuid", "1.24.0", 2, 0);
 pub(super) const TIME: Dependency = Dependency::new("time", "0.3.55", 0, 4);
 pub(super) const JIFF: Dependency = Dependency::new("jiff", "1.0.1", 2, 0);
 pub(super) const CHRONO: Dependency = Dependency::new("chrono", "0.4.45", 0, 5);
 pub(super) const TOKIO: Dependency = Dependency::new("tokio", "1.53.3", 2, 0);
-pub(super) const URL: Dependency = Dependency::new("url", "2.5.8", 3, 0);
+pub(super) const URL: Dependency = Dependency::new("url", "2.5.9", 3, 0);
 
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Dependency {
