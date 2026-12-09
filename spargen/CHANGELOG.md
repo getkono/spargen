@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.1](https://github.com/getkono/spargen/compare/spargen-v0.8.0...spargen-v0.8.1) - 2026-12-09
+
+### Fixed
+
+- *(runtime_contract)* describe each Cargo's handling of a member's inherited default-features override ([#1533](https://github.com/getkono/spargen/pull/1533))
+- *(deps)* clear the serde_json, url and yanked-release advisories that turn deny red ([#1536](https://github.com/getkono/spargen/pull/1536))
+
+### Other
+
+- float the Rust toolchain on latest stable and check the MSRV on every pull request ([#1529](https://github.com/getkono/spargen/pull/1529))
+
 ## [0.8.0](https://github.com/getkono/spargen/compare/spargen-v0.7.0...spargen-v0.8.0) - 2026-11-21
 
 ### Added
