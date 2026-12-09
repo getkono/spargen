@@ -27,7 +27,7 @@ reqwest = {{ version = "0.13.5", default-features = false }}
 secrecy = "0.10.3"
 serde = {{ version = "1.0.230", features = ["derive"] }}
 serde_json = "1.0.157"
-url = "2.5.8"
+url = "2.5.9"
 {BLOCKING_OPT_IN}"#
         )
     );
@@ -55,7 +55,7 @@ futures-core = "0.3.32"
 secrecy = "0.10.3"
 serde = {{ version = "1.0.230", features = ["derive"] }}
 serde_json = "1.0.157"
-url = "2.5.8"
+url = "2.5.9"
 quick-xml = {{ version = "0.42.0", features = ["serialize"] }}
 uuid = {{ version = "1.24.0", features = ["serde"] }}
 time = {{ version = "0.3.55", features = ["formatting", "parsing"] }}
@@ -84,7 +84,7 @@ fn each_datetime_backend_prints_its_crate_and_passes_its_own_audit() {
         };
         let block = Requirements::new(&requirements).manifest_block();
         assert!(
-            block.contains(&format!("url = \"2.5.8\"\n{line}")),
+            block.contains(&format!("url = \"2.5.9\"\n{line}")),
             "{block}"
         );
         assert!(!block.contains("time ="), "{block}");

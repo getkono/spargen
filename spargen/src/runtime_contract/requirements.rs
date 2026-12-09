@@ -22,7 +22,7 @@ pub(super) const TIME: Dependency = Dependency::new("time", "0.3.55", 0, 4);
 pub(super) const JIFF: Dependency = Dependency::new("jiff", "1.0.1", 2, 0);
 pub(super) const CHRONO: Dependency = Dependency::new("chrono", "0.4.45", 0, 5);
 pub(super) const TOKIO: Dependency = Dependency::new("tokio", "1.53.3", 2, 0);
-pub(super) const URL: Dependency = Dependency::new("url", "2.5.8", 3, 0);
+pub(super) const URL: Dependency = Dependency::new("url", "2.5.9", 3, 0);
 
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Dependency {
