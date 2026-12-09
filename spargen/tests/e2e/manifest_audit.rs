@@ -463,6 +463,19 @@ fn cargo_view(
         .collect())
 }
 
+/// The minor version of the Cargo [`cargo_view`] runs in `dir`, whose verdicts the oracle reads.
+fn cargo_minor(dir: &std::path::Path) -> u32 {
+    let output = query_cargo(dir).arg("--version").output().unwrap();
+    assert!(output.status.success(), "{output:?}");
+    let version = String::from_utf8(output.stdout).unwrap();
+    version
+        .split_whitespace()
+        .nth(1)
+        .and_then(|semver| semver.split('.').nth(1))
+        .and_then(|minor| minor.parse().ok())
+        .unwrap_or_else(|| panic!("an unparsable `cargo --version`: {version}"))
+}
+
 /// What the audit must say about a layout Cargo accepts, derived from Cargo's own resolution of it
 /// and the requirement set alone — never from spargen's model of inheritance.
 fn objections_cargo_implies(
@@ -511,6 +524,12 @@ fn objections_cargo_implies(
 /// raise exactly those. A layout Cargo refuses never reaches the audit — neither `build.rs` nor
 /// the macro runs for a manifest Cargo will not load — so it pins only the refusal the explain
 /// text's advice rests on.
+///
+/// #1530: one verdict changed with Cargo's release. An edition-2024 member's
+/// `default-features = false` over a root that leaves defaults on is refused below Cargo 1.99 and
+/// honoured from it. The audit deliberately keeps one verdict on every Cargo — the root must
+/// disable them — so that case pins Cargo's own behaviour on the Cargo that runs here, and that
+/// the audit's objection is the single one it adds to Cargo's.
 #[test]
 fn workspace_inheritance_audit_agrees_with_cargo() {
     let temp = tempfile::tempdir().unwrap();
@@ -613,6 +632,12 @@ paths:
         tables: &'static str,
         /// `Some(reason)` where Cargo must refuse the layout with that reason.
         refused: Option<&'static str>,
+        /// `Some((minor, reason))` where Cargo below `1.<minor>` must refuse the layout with that
+        /// reason, and Cargo from it must accept the layout.
+        refused_before: Option<(u32, &'static str)>,
+        /// A crate whose `default-features = false` the audit demands of the workspace root even
+        /// though Cargo resolves the layout with that crate's defaults off.
+        root_must_disable_defaults: Option<&'static str>,
     }
     const PLAIN: Case = Case {
         name: "",
@@ -621,6 +646,8 @@ paths:
         package: "",
         tables: "",
         refused: None,
+        refused_before: None,
+        root_must_disable_defaults: None,
     };
     let cases = [
         Case {
@@ -673,7 +700,8 @@ paths:
             ..PLAIN
         },
         Case {
-            name: "the same override, refused outright on edition 2024",
+            name: "the same override on edition 2024: refused below Cargo 1.99, honoured from it, \
+                   and objected to on both",
             root: &[(
                 "reqwest",
                 r#"reqwest = { version = "{version}", path = "../stubs/reqwest", features = ["stream"] }"#,
@@ -683,9 +711,11 @@ paths:
                 r#"reqwest = { workspace = true, default-features = false }"#,
             )],
             package: "edition = \"2024\"\n",
-            refused: Some(
+            refused_before: Some((
+                99,
                 "`default-features = false` cannot override workspace's `default-features`",
-            ),
+            )),
+            root_must_disable_defaults: Some("reqwest"),
             ..PLAIN
         },
         Case {
@@ -765,6 +795,7 @@ paths:
         },
     ];
 
+    let cargo_minor = cargo_minor(temp.path());
     let mut raised = std::collections::BTreeSet::new();
     let mut clean = 0;
     for (index, case) in cases.iter().enumerate() {
@@ -806,8 +837,29 @@ paths:
             assert!(refusal.contains(reason), "{layout}\n{refusal}");
             continue;
         }
-        let cargo = cargo.unwrap_or_else(|refusal| panic!("Cargo must accept {layout}\n{refusal}"));
-        let expected = objections_cargo_implies(&requirements, &cargo);
+        if let Some((minor, reason)) = case.refused_before {
+            if cargo_minor < minor {
+                let refusal = cargo.expect_err(&format!(
+                    "Cargo 1.{cargo_minor}, below 1.{minor}, must refuse {layout}"
+                ));
+                assert!(refusal.contains(reason), "{layout}\n{refusal}");
+                continue;
+            }
+        }
+        let cargo = cargo.unwrap_or_else(|refusal| {
+            panic!("Cargo 1.{cargo_minor} must accept {layout}\n{refusal}")
+        });
+        let implied = objections_cargo_implies(&requirements, &cargo);
+        let mut expected = implied.clone();
+        if let Some(krate) = case.root_must_disable_defaults {
+            let defaults = Objection::Defaults(krate.to_owned());
+            assert!(
+                !implied.contains(&defaults),
+                "Cargo 1.{cargo_minor} must resolve `{krate}` with its defaults off for {layout}\
+                 \nCargo resolved: {cargo:#?}"
+            );
+            expected.insert(defaults);
+        }
 
         let preview = spargen::__private::preview_for_macro(
             &Spec::new(spec.clone()),
@@ -822,13 +874,13 @@ paths:
             .collect::<std::collections::BTreeSet<_>>();
         assert_eq!(
             audited, expected,
-            "the audit (left) disagrees with what Cargo's resolution implies (right) for {layout}\
-             \nCargo resolved: {cargo:#?}"
+            "the audit (left) disagrees with what Cargo's resolution implies, plus any objection \
+             the audit adds by design (right), for {layout}\nCargo resolved: {cargo:#?}"
         );
         if expected.is_empty() {
             clean += 1;
         }
-        raised.extend(expected);
+        raised.extend(implied);
     }
 
     // The table exercises both verdicts and every objection the oracle can derive, so no rule can

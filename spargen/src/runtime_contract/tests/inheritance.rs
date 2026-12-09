@@ -106,6 +106,16 @@ fn inherited_reqwest_default_feature_diagnostics(
     root_defaults: RootDefaults,
     member_reqwest: &str,
 ) -> Vec<String> {
+    inherited_reqwest_default_feature_diagnostics_with(root_defaults, member_reqwest, "")
+}
+
+/// [`inherited_reqwest_default_feature_diagnostics`] with `package_keys` (each line ending in a
+/// newline) added to the member's `[package]` table.
+fn inherited_reqwest_default_feature_diagnostics_with(
+    root_defaults: RootDefaults,
+    member_reqwest: &str,
+    package_keys: &str,
+) -> Vec<String> {
     let directory = Sandbox::new();
     let root = Utf8PathBuf::from_path_buf(directory.path().join("Cargo.toml")).unwrap();
     let member_dir = directory.path().join("client");
@@ -130,7 +140,7 @@ fn inherited_reqwest_default_feature_diagnostics(
     std::fs::write(
         &member,
         format!(
-            "[package]\nname = \"consumer\"\nversion = \"0.0.0\"\n\n{}",
+            "[package]\nname = \"consumer\"\nversion = \"0.0.0\"\n{package_keys}\n{}",
             CORE_INHERITED.replace("reqwest.workspace = true", member_reqwest)
         ),
     )
@@ -159,6 +169,23 @@ fn a_member_default_features_false_cannot_turn_off_defaults_the_root_leaves_on()
     let messages = inherited_reqwest_default_feature_diagnostics(
         RootDefaults::On,
         "reqwest = { workspace = true, default-features = false }",
+    );
+    assert_eq!(messages.len(), 1, "{messages:#?}");
+    assert!(
+        messages[0].contains("`reqwest` must set `default-features = false`"),
+        "{messages:#?}"
+    );
+}
+
+#[test]
+fn an_edition_2024_member_default_features_false_still_leaves_the_root_to_disable_defaults() {
+    // #1530: Cargo below 1.99 refuses this manifest, and Cargo 1.99 and later honours the
+    // member's `false`. The audit keeps one verdict on every Cargo it supports: the root's
+    // `[workspace.dependencies]` entry must disable the defaults itself.
+    let messages = inherited_reqwest_default_feature_diagnostics_with(
+        RootDefaults::On,
+        "reqwest = { workspace = true, default-features = false }",
+        "edition = \"2024\"\n",
     );
     assert_eq!(messages.len(), 1, "{messages:#?}");
     assert!(
