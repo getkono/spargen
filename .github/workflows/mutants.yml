@@ -31,7 +31,7 @@ jobs:
           # `cargo test -p spargen --lib`, the unmutated baseline, hashes the LFS-backed corpus
           # (`the_hasher_agrees_with_sha2_on_every_pinned_corpus_file`).
           lfs: true
-      - uses: dtolnay/rust-toolchain@1.98.1
+      - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       # The cargo-mutants version `[tools]` pins in mise.toml
       # (`ci_installs_exactly_the_tool_versions_mise_pins`).

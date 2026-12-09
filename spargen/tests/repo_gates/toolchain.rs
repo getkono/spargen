@@ -1,128 +1,176 @@
-//! The Rust toolchain every gate runs on and the tool versions CI installs, each held to the pin
-//! `rust-toolchain.toml`, the workspace `rust-version`, or `mise.toml`'s `[tools]` states.
+//! The Rust toolchain every gate runs on and the tool versions CI installs: the `stable` channel
+//! `rust-toolchain.toml` names, the workspace `rust-version` the `msrv` gate reads, and
+//! `mise.toml`'s `[tools]` pins.
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::repo::{ci_job_runs, ci_workflow, mise_commands, mise_tasks, read, workflow};
+use crate::repo::{ci_job_runs, mise_commands, mise_tasks, read, workflow};
 use crate::{workflow_files, workflow_jobs};
 
-/// The workspace `rust-version`, spelled as the rustup toolchain that installs it.
-fn msrv_toolchain() -> String {
-    let manifest: toml::Table = toml::from_str(&read("Cargo.toml")).expect("Cargo.toml parses");
-    let declared = manifest["workspace"]["package"]["rust-version"]
-        .as_str()
-        .expect("the workspace declares `rust-version`");
-    // Cargo accepts `1.88`; rustup's toolchain spelling is the full `1.88.0`.
-    match declared.split('.').count() {
-        2 => format!("{declared}.0"),
-        3 => declared.to_owned(),
-        _ => panic!("`rust-version = {declared:?}` is not `major.minor[.patch]`"),
-    }
-}
+/// The line every `msrv` gate command opens with: the toolchain it checks on is the `rust-version`
+/// the manifest declares, read at run time, so no release is spelled in CI or `mise.toml`.
+const MSRV_READ: &str = "msrv=$(cargo metadata --no-deps --format-version 1 | jq -er \
+                         '.packages[] | select(.name == \"spargen\") | .rust_version')";
+
+/// The MSRV check the gate runs against the committed lockfile and again against a fresh one.
+const MSRV_CHECK: &str = "cargo +\"$msrv\" check --workspace --all-features --locked";
 
 #[test]
 fn the_msrv_gate_runs_on_the_declared_rust_version() {
-    // A toolchain file overrides rustup's default toolchain, and `rust-toolchain.toml` pins a
-    // newer release than `rust-version`. `dtolnay/rust-toolchain@1.88.0` only sets that default,
-    // so CI's msrv job ran a bare `cargo check` on the file's toolchain (then `stable`): the
-    // master log said the stable toolchain "is currently in use (overridden by
+    // A toolchain file overrides rustup's default toolchain, so installing the MSRV only sets a
+    // default the file outranks: CI's msrv job once ran a bare `cargo check` on the file's
+    // toolchain, and the log said it "is currently in use (overridden by
     // '.../rust-toolchain.toml')". Only an explicit `cargo +<toolchain>` outranks the file. The
     // pairing test holds the two sides to each other, so reverting both to a bare `cargo check`
-    // passed it; this holds both to the manifest's `rust-version`.
-    let toolchain = msrv_toolchain();
-    let prefix = format!("cargo +{toolchain} ");
-    // A prefix check alone passes `cargo +1.88.0 fetch && cargo check …` or a `run: |` block
-    // whose later lines are bare `cargo check`, both of which check on the toolchain
-    // `rust-toolchain.toml` pins rather than on `rust-version`. So each command
-    // must be one line with no shell control operator or substitution: one pinned cargo call.
-    let pinned = |command: &str| {
-        let command = command.trim();
-        command.starts_with(&prefix)
-            && !command.contains(['\n', '\r', ';', '&', '|', '`'])
-            && !command.contains("$(")
-    };
+    // would pass it; this holds both to the manifest's `rust-version`, read rather than spelled,
+    // and to the two resolutions the floor must build: the committed lockfile, and the fresh one
+    // a downstream user gets today.
+    let manifest: toml::Table = toml::from_str(&read("Cargo.toml")).expect("Cargo.toml parses");
+    assert!(
+        manifest["workspace"]["package"]["rust-version"]
+            .as_str()
+            .is_some(),
+        "the workspace declares `rust-version`, which the msrv gate reads"
+    );
+    let spargen: toml::Table =
+        toml::from_str(&read("spargen/Cargo.toml")).expect("spargen/Cargo.toml parses");
+    assert_eq!(
+        spargen["package"]["rust-version"]["workspace"].as_bool(),
+        Some(true),
+        "`spargen` inherits the workspace `rust-version`, the one `MSRV_READ` reads off it"
+    );
+    // Edition 2021's resolver 2 resolves without regard to `rust-version`; only this setting
+    // makes the fresh lockfile the floor can build, rather than one it fails on for a reason no
+    // downstream user meets.
+    let config: toml::Table =
+        toml::from_str(&read(".cargo/config.toml")).expect(".cargo/config.toml parses");
+    assert_eq!(
+        config["resolver"]["incompatible-rust-versions"].as_str(),
+        Some("fallback"),
+        "`.cargo/config.toml` must set `[resolver] incompatible-rust-versions = \"fallback\"`, \
+         or the msrv gate's fresh resolution picks releases newer than `rust-version` allows"
+    );
 
     let tasks = mise_tasks();
     let local = mise_commands(&tasks, "msrv");
-    assert!(!local.is_empty(), "`mise run msrv` runs nothing");
-    for command in &local {
-        assert!(
-            pinned(command),
-            "`mise run msrv` runs `{command}`, which is not a single `{prefix}…` invocation (one \
-             line, no shell operators); without an explicit toolchain on every cargo call \
-             `rust-toolchain.toml` selects its pinned release, not `rust-version`"
-        );
+    let ci = ci_job_runs("msrv");
+    for (side, commands) in [("`mise run msrv`", local), ("CI's `msrv` job", ci)] {
+        assert!(!commands.is_empty(), "{side} runs nothing");
+        for command in &commands {
+            let mut lines = command.trim().lines().map(str::trim);
+            assert_eq!(
+                lines.next(),
+                Some(MSRV_READ),
+                "{side} runs `{command}`, which does not open by reading `rust-version` into \
+                 `$msrv` (`MSRV_READ`)"
+            );
+            let mut checks = Vec::new();
+            for line in lines {
+                for words in shell_commands(line) {
+                    let Some(sub) = cargo_subcommand(&words) else {
+                        continue;
+                    };
+                    match (toolchain_override(&words, sub), words[sub]) {
+                        // The fresh resolution runs on the development toolchain, whose resolver
+                        // reads `.cargo/config.toml`; what it resolves is then checked at the MSRV.
+                        (None, "generate-lockfile") => checks.push("generate-lockfile"),
+                        (Some("+\"$msrv\""), _) => {
+                            if line == MSRV_CHECK {
+                                checks.push("check");
+                            }
+                        }
+                        _ => panic!(
+                            "{side} runs `{line}`, which is not a `cargo +\"$msrv\"` call; \
+                             without it `rust-toolchain.toml` selects the latest stable, not \
+                             `rust-version`"
+                        ),
+                    }
+                }
+            }
+            assert_eq!(
+                checks,
+                ["check", "generate-lockfile", "check"],
+                "{side} must run `{MSRV_CHECK}` against the committed lockfile, then \
+                 `cargo generate-lockfile`, then the same check against the fresh lockfile"
+            );
+        }
     }
-
-    let runs = ci_job_runs("msrv");
-    assert!(!runs.is_empty(), "CI's `msrv` job runs nothing");
-    for run in &runs {
-        assert!(
-            pinned(run),
-            "CI's `msrv` job runs `{run}`, which is not a single `{prefix}…` invocation (one \
-             line, no shell operators); without an explicit toolchain on every cargo call \
-             `rust-toolchain.toml` selects its pinned release, not `rust-version`"
-        );
-    }
-    let workflow = ci_workflow();
-    let toolchains: Vec<&str> = workflow["jobs"]["msrv"]["steps"]
-        .as_vec()
-        .expect("the `msrv` job carries steps")
-        .iter()
-        .filter_map(|step| step["uses"].as_str())
-        .filter_map(|uses| uses.strip_prefix("dtolnay/rust-toolchain@"))
-        .collect();
-    assert_eq!(
-        toolchains,
-        [toolchain.as_str()],
-        "CI's `msrv` job must install exactly the `rust-version` toolchain its commands name"
-    );
 }
 
-/// The `dtolnay/rust-toolchain@` refs a workflow job may install instead of
-/// `rust-toolchain.toml`'s `channel`, as (file, job, ref, why). [`MSRV_REF`] stands for the
-/// workspace `rust-version` toolchain, which `the_msrv_gate_runs_on_the_declared_rust_version`
-/// holds the job's commands to.
-const TOOLCHAIN_EXCEPTIONS: [(&str, &str, &str, &str); 2] = [
-    (
-        "ci.yml",
-        "msrv",
-        MSRV_REF,
-        "the declared `rust-version` floor, a published contract separate from the development \
-         toolchain",
-    ),
-    (
-        "ci.yml",
-        "runtime-dependencies",
-        "nightly",
-        "`-Z direct-minimal-versions` exists only on nightly; the one floating toolchain, named \
-         in .claude/rules/ci-gates.md",
-    ),
-];
+/// The `+<toolchain>` word a cargo call carries before its subcommand at `sub`, if any:
+/// `Some("+\"$msrv\"")` for `cargo +"$msrv" check`, `None` for a bare `cargo check`.
+fn toolchain_override<'a>(words: &[&'a str], sub: usize) -> Option<&'a str> {
+    sub.checked_sub(1)
+        .map(|at| words[at])
+        .filter(|word| word.starts_with('+'))
+}
 
-/// Placeholder in [`TOOLCHAIN_EXCEPTIONS`] for the `rust-version` toolchain.
-const MSRV_REF: &str = "<rust-version>";
+/// Whether a toolchain word (`+1.88.0`, `1.88`, `nightly-2026-01-01`) names one concrete release
+/// rather than a channel or a variable.
+fn names_a_release(word: &str) -> bool {
+    let name = word.trim_start_matches('+');
+    name.starts_with(|c: char| c.is_ascii_digit())
+        || name
+            .strip_prefix("nightly-")
+            .or_else(|| name.strip_prefix("beta-"))
+            .is_some_and(|date| date.starts_with(|c: char| c.is_ascii_digit()))
+}
+
+/// The `dtolnay/rust-toolchain@` refs a workflow job may install besides `stable`, as (file, job,
+/// ref, why).
+const TOOLCHAIN_EXCEPTIONS: [(&str, &str, &str, &str); 1] = [(
+    "ci.yml",
+    "runtime-dependencies",
+    "nightly",
+    "`-Z direct-minimal-versions` exists only on nightly; the one toolchain besides stable, named \
+     in .claude/rules/ci-gates.md",
+)];
 
 #[test]
-fn ci_installs_the_rust_toolchain_this_file_pins() {
+fn ci_installs_the_stable_toolchain_this_file_names() {
     // `rust-toolchain.toml` selects the toolchain for every local `cargo` call, so for every
-    // `mise run` gate. CI's toolchain steps install the release that file names, so a gate and
-    // its CI job compile, lint and format with the same rustc. When both named the moving
-    // `stable` channel, a local toolchain was as new as its last `rustup update` and CI's as new
-    // as the day it ran, so a new clippy lint could fail one side and not the other. A bump is a
-    // PR of its own that changes the file and every workflow step together; this test fails on
-    // any one changed alone.
+    // `mise run` gate, and CI's toolchain steps install the same channel. That channel is the
+    // latest stable release: a concrete release held new syntax, lints and compiler work back
+    // until someone bumped it in a dozen places, while Rust's stability promise means a new
+    // release breaks only what the repository then fixes (.claude/rules/ci-gates.md). So the file
+    // names `stable`, every toolchain step installs `@stable` unless TOOLCHAIN_EXCEPTIONS says
+    // why, and no gate command spells a release, which would be a pin of its own; the MSRV gate
+    // reads its release from the manifest (`the_msrv_gate_runs_on_the_declared_rust_version`).
     let file: toml::Table =
         toml::from_str(&read("rust-toolchain.toml")).expect("rust-toolchain.toml parses");
     let channel = file["toolchain"]["channel"]
         .as_str()
         .expect("`rust-toolchain.toml` sets `[toolchain] channel`");
-    assert!(
-        channel.split('.').count() == 3 && channel.split('.').all(|p| p.parse::<u64>().is_ok()),
-        "`rust-toolchain.toml` sets `channel = {channel:?}`, which is not a concrete `1.x.y` \
-         release: a channel name moves without a commit, so local gates and CI drift apart"
+    assert_eq!(
+        channel, "stable",
+        "`rust-toolchain.toml` sets `channel = {channel:?}`; the development toolchain is the \
+         latest stable release, and `rust-version` is the floor the msrv gate holds"
     );
-    let msrv = msrv_toolchain();
+
+    // A `cargo +<release>` or a `rustup` call naming one, such as `+1.88.0` or `nightly-2026-01-01`.
+    let spelled = |line: &str| {
+        shell_commands(line).into_iter().any(|words| {
+            let cargo = cargo_subcommand(&words)
+                .and_then(|sub| toolchain_override(&words, sub))
+                .is_some_and(names_a_release);
+            let rustup =
+                words.first() == Some(&"rustup") && words.iter().copied().any(names_a_release);
+            cargo || rustup
+        })
+    };
+    let tasks = mise_tasks();
+    for task in tasks.keys() {
+        for command in mise_commands(&tasks, task) {
+            for line in command.lines() {
+                assert!(
+                    !spelled(line),
+                    "`mise run {task}` runs `{line}`, which names a concrete Rust release; \
+                     gates run on the toolchain file's `stable`, or on `rust-version` read from \
+                     the manifest"
+                );
+            }
+        }
+    }
 
     let mut used = BTreeSet::new();
     let mut seen = 0usize;
@@ -130,6 +178,16 @@ fn ci_installs_the_rust_toolchain_this_file_pins() {
         let workflow = workflow(&file);
         for (job, steps) in workflow_jobs(&file, &workflow) {
             for step in steps {
+                if let Some(run) = step["run"].as_str() {
+                    for line in run.lines() {
+                        assert!(
+                            !spelled(line),
+                            "`{file}`'s `{job}` job runs `{line}`, which names a concrete Rust \
+                             release; gates run on `stable`, or on `rust-version` read from the \
+                             manifest"
+                        );
+                    }
+                }
                 let Some(uses) = step["uses"].as_str() else {
                     continue;
                 };
@@ -146,16 +204,14 @@ fn ci_installs_the_rust_toolchain_this_file_pins() {
                 if reference == channel {
                     continue;
                 }
-                let exception = TOOLCHAIN_EXCEPTIONS.iter().position(|(f, j, r, _)| {
-                    *f == file
-                        && *j == job
-                        && (*r == reference || (*r == MSRV_REF && msrv == reference))
-                });
+                let exception = TOOLCHAIN_EXCEPTIONS
+                    .iter()
+                    .position(|(f, j, r, _)| *f == file && *j == job && *r == reference);
                 let Some(exception) = exception else {
                     panic!(
-                        "`{file}`'s `{job}` job installs `{uses}`, and `rust-toolchain.toml` pins \
-                         `{channel}`; a local gate and its CI job must run the same rustc. \
-                         Change both together, or name a deliberate exception in \
+                        "`{file}`'s `{job}` job installs `{uses}`, and `rust-toolchain.toml` names \
+                         `{channel}`; a local gate and its CI job must run the same channel. \
+                         Install `@{channel}`, or name a deliberate exception in \
                          TOOLCHAIN_EXCEPTIONS"
                     )
                 };

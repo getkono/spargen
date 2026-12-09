@@ -1,5 +1,5 @@
-# A concrete release, held to every workflow's `dtolnay/rust-toolchain@` step;
-# .claude/rules/ci-gates.md says why and how to bump it.
+# The latest stable release, which every workflow's `dtolnay/rust-toolchain@stable` step installs;
+# .claude/rules/ci-gates.md says what a new release that breaks a gate gets.
 [toolchain]
-channel = "1.98.1"
+channel = "stable"
 components = ["rustfmt", "clippy"]

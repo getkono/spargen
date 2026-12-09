@@ -46,7 +46,7 @@ is supported and every diagnostic. Runnable examples live in [`examples/`](examp
 
 ## Development
 
-Requires [Rust](https://rustup.rs) (the toolchain `rust-toolchain.toml` pins) and
+Requires [Rust](https://rustup.rs) (the latest stable, which `rust-toolchain.toml` names) and
 [mise](https://github.com/jdx/mise).
 
 ```bash
