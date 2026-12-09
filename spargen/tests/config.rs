@@ -992,7 +992,7 @@ fn deps_reports_a_rejection_instead_of_a_block() {
 //
 // `W012`, `W013`, and `E024` are the facade's own diagnostics rather than the frontend's, so they
 // have no inline-spec fixture in `frontend/`. `W013` and `E024` are reachable from any plain
-// process; `W012` needs a real build script and lives in `e2e/manifest_audit.rs` for that reason.
+// process; `W012` needs a real build script and lives in `e2e/build_scripts.rs` for that reason.
 
 /// The code of every diagnostic `report` carries, in order.
 fn report_codes(report: &spargen::Report) -> Vec<spargen::Code> {
