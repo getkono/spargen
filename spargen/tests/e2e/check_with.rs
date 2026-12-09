@@ -1,7 +1,7 @@
 //! `spargen::check_with`: the consumer-manifest audit and rebuild triggers of a `check`, under each
 //! `CargoIntegration` policy, from a real build script and outside one (#1430).
 
-use super::manifest_audit::{build_script_consumer, build_script_output, BUILD_SCRIPT_HELPERS};
+use super::build_scripts::{build_script_consumer, build_script_output, BUILD_SCRIPT_HELPERS};
 use super::*;
 
 /// `check_with(.., CargoIntegration::Off)` from a build script neither audits the build script's

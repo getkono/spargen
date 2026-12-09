@@ -609,9 +609,9 @@ const OWNED_ELSEWHERE: &[(&str, &str)] = &[
     ("OmittedConstruct", "carve.rs"),
     // The runtime-dependency contract needs a real consumer manifest to audit.
     ("RuntimeDependencyContract", "e2e/manifest_audit.rs"),
-    ("RuntimeAuditSkipped", "e2e/manifest_audit.rs"),
+    ("RuntimeAuditSkipped", "e2e/build_scripts.rs"),
     // The build cache lives under `OUT_DIR`, which only a real build script has.
-    ("CacheWriteFailed", "e2e/manifest_audit.rs"),
+    ("CacheWriteFailed", "e2e/build_scripts.rs"),
     // The Cargo-integration policy is a property of the build environment, not of the
     // spec; `frontend/` deliberately runs every fixture with the integration off.
     ("CargoIntegrationDegraded", "config.rs"),

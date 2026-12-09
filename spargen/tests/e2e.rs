@@ -749,6 +749,8 @@ mod basic_errors;
 mod bodyless_responses;
 #[path = "e2e/bound_headers.rs"]
 mod bound_headers;
+#[path = "e2e/build_scripts.rs"]
+mod build_scripts;
 #[path = "e2e/carried_docs.rs"]
 mod carried_docs;
 #[path = "e2e/check_with.rs"]

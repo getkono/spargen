@@ -13,7 +13,7 @@ use crate::{Build, CargoIntegration, Code, Severity};
 // their only output standard output, which a unit test could set or read only under every test
 // running beside it. The decisions they feed are the pure functions below (`manifest_from`,
 // `resolve_cargo_environment`, `cargo_home_from`, `rerun_if_changed_lines`), which the unit
-// tests pin, and `spargen/tests/e2e/manifest_audit.rs` runs the readers from a real build script.
+// tests pin, and `spargen/tests/e2e/build_scripts.rs` runs the readers from a real build script.
 
 /// Whether this process is an actual Cargo build script. Only there do `cargo:` directives reach
 /// Cargo and does the environment name the consuming package.
