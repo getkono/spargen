@@ -151,7 +151,7 @@ http = "1.4.2"
 http-body = "1.0.1"
 reqwest = {{ version = "0.13.5", default-features = false }}
 secrecy = "0.10.3"
-serde = {{ version = "1.0.229", features = ["derive"] }}
+serde = {{ version = "1.0.230", features = ["derive"] }}
 serde_json = "1.0.151"
 url = "2.5.8"
 
@@ -230,7 +230,7 @@ http = "1.4.2"
 http-body = "1.0.1"
 reqwest = {{ version = "0.13.5", default-features = false }}
 secrecy = "0.10.3"
-serde = {{ version = "1.0.229", features = ["derive"] }}
+serde = {{ version = "1.0.230", features = ["derive"] }}
 serde_json = "1.0.151"
 url = "2.5.8"
 
