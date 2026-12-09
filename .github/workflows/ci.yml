@@ -88,6 +88,7 @@ jobs:
       # `mise run msrv`'s comment says what each line proves.
       - run: |
           msrv=$(cargo metadata --no-deps --format-version 1 | jq -er '.packages[] | select(.name == "spargen") | .rust_version')
+          test ! -e target/msrv/Cargo.lock || mv target/msrv/Cargo.lock Cargo.lock
           rustup toolchain install "$msrv" --profile minimal
           cargo +"$msrv" check --workspace --all-features --locked
           cargo +"$msrv" check --manifest-path examples/petstore/Cargo.toml

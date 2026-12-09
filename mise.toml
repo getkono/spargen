@@ -189,11 +189,13 @@ description = "Check the workspace and the generated petstore client on the decl
 # committed lockfile (it must stay installable at the MSRV), then against a fresh resolution, which
 # `.cargo/config.toml`'s `incompatible-rust-versions = "fallback"` keeps MSRV-compatible: what a
 # downstream user resolving today gets. The fresh lockfile replaces the committed one only for
-# that check; the trap puts the committed one back. The petstore client is unlocked like every
-# example gate.
+# that check; the trap puts the committed one back. A backup left in `target/msrv` means a run
+# was killed before its trap ran, so it is restored first, before any check reads `Cargo.lock` or
+# the `cp` overwrites the backup. The petstore client is unlocked like every example gate.
 run = [
   '''
 msrv=$(cargo metadata --no-deps --format-version 1 | jq -er '.packages[] | select(.name == "spargen") | .rust_version')
+test ! -e target/msrv/Cargo.lock || mv target/msrv/Cargo.lock Cargo.lock
 rustup toolchain install "$msrv" --profile minimal
 cargo +"$msrv" check --workspace --all-features --locked
 cargo +"$msrv" check --manifest-path examples/petstore/Cargo.toml
