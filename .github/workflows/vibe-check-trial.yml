@@ -1,4 +1,4 @@
-# Non-required side-by-side trial of vibe-check v0.2.0-rc.1, running next to ci.yml and deny.yml
+# Non-required side-by-side trial of vibe-check v0.2.0-rc.3, running next to ci.yml and deny.yml
 # rather than replacing them. The replacement is tracked by the "Replace existing CI with
 # vibe-check" issue; until it closes, this job gates nothing.
 name: vibe-check trial
@@ -25,4 +25,4 @@ jobs:
       # ci.yml's `test` job adds this target: `generated_crate_compiles_for_wasm32_browser_target`
       # fails rather than skips under CI without it, and vibe-check.toml has no key for targets.
       - run: rustup target add wasm32-unknown-unknown
-      - uses: getkono/vibe-check@decf322ee2615905e007f62b74ebf421f0c61968 # v0.2.0-rc.1
+      - uses: getkono/vibe-check@40403e38b4d810c90c491ac21a7865d6d673ecba # v0.2.0-rc.3
