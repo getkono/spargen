@@ -1,0 +1,35 @@
+# vibe-check configuration. Every key is documented by `vibe-check schema`.
+# Side-by-side trial of vibe-check v0.2.0-rc.1: each choice mirrors a job in ci.yml or deny.yml.
+version = 1
+
+# `fuzz/` is excluded from the workspace and built only by hand under `cargo +nightly fuzz`.
+# `examples/` are separate workspaces that ci.yml's `example` and `github-api` slow gates build
+# with their own commands (the GitHub client needs a 16 GB swap file); they are not mirrored here.
+ignore-paths = ["fuzz", "examples"]
+
+# ci.yml's `msrv` job checks the libraries and binaries at rust-version, not the test targets;
+# `spargen/tests/e2e.rs` already uses `File::lock` (stable in 1.89, above the 1.88 floor), which
+# vibe-check's `--all-targets` MSRV build reports. Baselined so only a new MSRV break blocks.
+[baseline]
+"rust.msrv" = true
+
+[rust]
+fmt = true                # ci.yml `fmt`
+clippy = true             # ci.yml `clippy`
+test = "cargo"            # ci.yml `test`: `cargo test --workspace --all-features`
+features = "all"
+docs = true               # ci.yml `docs`: rustdoc with RUSTDOCFLAGS=-D warnings
+deny = true               # deny.yml `deny`: cargo deny check
+advisories = true         # deny.yml `deny`: cargo deny / cargo audit advisories
+msrv = true               # ci.yml `msrv`: check at the manifest's rust-version
+semver = false
+powerset = true           # ci.yml `powerset`: cargo hack feature combinations
+unused-deps = false
+
+[repo]
+commits = "conventional"  # ci.yml `commits`: convco on the pull request's range
+actions = []              # no workflow linter runs in the existing CI
+shell = []                # no shell linter runs in the existing CI
+toml = "none"             # no TOML formatter runs in the existing CI
+typos = false             # no spell checker runs in the existing CI
+deps = "dependable"       # stands in for deny.yml's `cargo audit` over every lockfile; baselined
