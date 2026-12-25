@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.2](https://github.com/getkono/spargen/compare/spargen-v0.8.1...spargen-v0.8.2) - 2026-12-25
+
+### Other
+
+- polish the README and condense the reference docs
+
 ## [0.8.1](https://github.com/getkono/spargen/compare/spargen-v0.8.0...spargen-v0.8.1) - 2026-12-09
 
 ### Fixed
