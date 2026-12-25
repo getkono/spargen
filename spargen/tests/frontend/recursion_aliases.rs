@@ -912,7 +912,7 @@ components:
 ///
 /// The two files here are the matched pair: `next` spelled `{$ref: MaybeShared}` against `next`
 /// spelled `{$ref: Shared}` directly, one reference string, one binary, and before this fixture two
-/// different answers. `docs/support-matrix.md`'s References row states the precedence this pins.
+/// different answers. `docs/support-matrix.md`'s References section states the precedence this pins.
 ///
 /// The existing spelling fixture cannot catch it: its sub-file names collide with nothing in the
 /// root, so the fall-through and the root map agree there by accident.
@@ -1015,7 +1015,7 @@ components:
 /// This is the one case in which the alias path answers the reference itself rather than handing it
 /// back to `ensure_component`, and `ensure_component` is where `W011` is raised. So the type was
 /// right and the acknowledgement was missing: a sub-file's `Shared` silently had no effect on a
-/// reference that reads it by that name, which is exactly what the References row of
+/// reference that reads it by that name, which is exactly what the References section of
 /// `docs/support-matrix.md` promises will be reported.
 ///
 /// The root's `Shared` is open here because it reaches the sub-file and the sub-file comes back to

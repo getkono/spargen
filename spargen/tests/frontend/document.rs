@@ -632,7 +632,7 @@ webhooks:
 /// webhook is acknowledged (`W002`) and never lowered for a client, so its schemas are never
 /// resolved and the dangling reference is not `E004`: this is the "constructs never lowered for a
 /// client, such as a webhook body, are unaffected" clause of `docs/support-matrix.md`'s References
-/// row.
+/// section.
 const W002_WEBHOOK_DANGLING_REF_SPEC: &str = r##"
 openapi: 3.1.0
 info: { title: T, version: 1.0.0 }
