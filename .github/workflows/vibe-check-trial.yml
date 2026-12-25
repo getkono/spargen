@@ -1,0 +1,28 @@
+# Non-required side-by-side trial of vibe-check v0.2.0-rc.3, running next to ci.yml and deny.yml
+# rather than replacing them. The replacement is tracked by the "Replace existing CI with
+# vibe-check" issue; until it closes, this job gates nothing.
+name: vibe-check trial
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+jobs:
+  vibe-check:
+    name: vibe-check (trial)
+    runs-on: ubuntu-latest
+    steps:
+      # LFS as ci.yml's `test` job checks out: the corpus specs the test suite reads are LFS objects.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          lfs: true
+      # ci.yml's `test` job adds this target: `generated_crate_compiles_for_wasm32_browser_target`
+      # fails rather than skips under CI without it, and vibe-check.toml has no key for targets.
+      - run: rustup target add wasm32-unknown-unknown
+      - uses: getkono/vibe-check@40403e38b4d810c90c491ac21a7865d6d673ecba # v0.2.0-rc.3
